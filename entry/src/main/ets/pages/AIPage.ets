@@ -12,6 +12,41 @@ import { UserData } from '../models/UserData'
 interface ChatReply {
   reply?: string
 }
+
+class ChatMessageSource implements IDataSource {
+  private messages: chatPop[] = []
+  private listeners: DataChangeListener[] = []
+
+  totalCount(): number {
+    return this.messages.length
+  }
+
+  getData(index: number): chatPop {
+    return this.messages[index]
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) === -1) {
+      this.listeners.push(listener)
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index: number = this.listeners.indexOf(listener)
+    if (index !== -1) {
+      this.listeners.splice(index, 1)
+    }
+  }
+
+  append(message: chatPop): void {
+    const index: number = this.messages.length
+    this.messages.push(message)
+    this.listeners.forEach((listener: DataChangeListener) => {
+      listener.onDataAdd(index)
+    })
+  }
+}
+
 // =====================================================
 // 🤖 模块三：AI 聊天页面组件定义
 // =====================================================
@@ -26,7 +61,7 @@ export struct AIPage {
   @State touxiang: Resource = $r('app.media.touxiang')
   @State username: string = 'SystemAI'
   @State hasContent: number = 0
-  @State chatMessages: chatPop[] = []
+  private chatMessages: ChatMessageSource = new ChatMessageSource()
   @State inputMessage: string = ''
   @State nowId: number = 0
   //用户信息数据
@@ -53,7 +88,7 @@ export struct AIPage {
         // 📋 有聊天内容展示
         if (this.hasContent != 0) {
           List({ space: 10 }) {
-            ForEach(this.chatMessages, (messages: chatPop) => {
+            LazyForEach(this.chatMessages, (messages: chatPop) => {
               ListItem() {
                 Row() {
                   if (messages.username != 'SystemAI') {
@@ -96,7 +131,7 @@ export struct AIPage {
                 const userText = this.inputMessage
 
                 // 1️⃣ 添加用户消息
-                this.chatMessages.push({
+                this.chatMessages.append({
                   id: this.nowId,
                   username: this.username,
                   message: userText
@@ -128,7 +163,7 @@ export struct AIPage {
                       }
                     }
 
-                    this.chatMessages.push({
+                    this.chatMessages.append({
                       id: this.nowId,
                       username: 'AI助手',
                       message: replyMsg
@@ -136,7 +171,7 @@ export struct AIPage {
                     this.nowId++
                   })
                   .catch(() => {
-                    this.chatMessages.push({
+                    this.chatMessages.append({
                       id: this.nowId,
                       username: 'AI助手',
                       message: '请求失败，请检查服务器是否在线'
